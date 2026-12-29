@@ -3,30 +3,38 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grouppost10 - Minh Phát Gia</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial;background:#f3f6f3;color:#26352b}
-header{background:#176b3a;color:white;padding:24px 6%}
-header h1{margin:0;font-size:27px}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f1;color:#26352b}
+header{background:#176b3a;color:white;padding:25px 6%}
+header h1{margin:0;font-size:28px}
 header p{margin:8px 0 0;color:#d8eadb}
-main{max-width:1050px;margin:30px auto;padding:0 16px}
-.card{background:white;padding:24px;border-radius:14px;margin-bottom:20px;box-shadow:0 3px 15px #0000000b}
+main{max-width:1100px;margin:28px auto;padding:0 15px}
+.card{background:white;padding:22px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 15px #0000000b}
 h2{color:#176b3a;margin-top:0;font-size:20px}
-textarea,input{width:100%;padding:12px;border:1px solid #d5ded5;border-radius:8px;font-size:15px;margin:8px 0 15px}
-textarea{min-height:130px}
-button{background:#176b3a;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer}
+textarea,input{width:100%;padding:12px;border:1px solid #d5ded5;border-radius:8px;font-size:15px;margin:7px 0 13px}
+textarea{min-height:130px;resize:vertical}
+button{background:#176b3a;color:white;border:0;padding:11px 17px;border-radius:8px;cursor:pointer;margin:4px}
 button:hover{background:#10552d}
+.danger{background:#bd3939}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.stat{background:#edf6ed;padding:18px;border-radius:10px;text-align:center}
+.stat{background:#edf6ed;padding:17px;border-radius:10px;text-align:center}
 .stat strong{display:block;font-size:25px;color:#176b3a}
 .groups{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.group{padding:12px;border:1px solid #e0e8e0;border-radius:8px}
+.group{padding:13px;border:1px solid #e0e8e0;border-radius:8px}
 .times{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
 .time{padding:12px;background:#edf6ed;border-radius:8px;text-align:center}
 small{color:#68766c}
-@media(max-width:600px){.stats{grid-template-columns:1fr}.groups{grid-template-columns:1fr}.times{grid-template-columns:repeat(2,1fr)}}
+#preview{white-space:pre-wrap;overflow-wrap:anywhere}
+#photoPreview{max-width:240px;max-height:200px;display:none;border-radius:9px}
+.status{color:#176b3a;font-weight:bold}
+@media(max-width:600px){
+.stats{grid-template-columns:1fr}
+.groups{grid-template-columns:1fr}
+.times{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
 <body>
@@ -35,59 +43,163 @@ small{color:#68766c}
 <p>Hệ thống quản lý lịch đăng bài - Minh Phát Gia</p>
 </header>
 <main>
+
 <div class="card">
 <h2>Tổng quan</h2>
 <div class="stats">
 <div class="stat"><strong>10</strong><small>Nhóm quản lý</small></div>
-<div class="stat"><strong>13</strong><small>Lượt mỗi ngày</small></div>
-<div class="stat"><strong>08–20h</strong><small>Khung giờ</small></div>
+<div class="stat"><strong>13</strong><small>Khung giờ mỗi ngày</small></div>
+<div class="stat"><strong>08–20h</strong><small>Thời gian hoạt động</small></div>
 </div>
+<p class="status" id="saveStatus">Dữ liệu đã sẵn sàng.</p>
 </div>
 
 <div class="card">
 <h2>1. Nội dung bài viết</h2>
-<textarea id="content" placeholder="Nhập nội dung bài viết Facebook tại đây..."></textarea>
+<textarea id="content" placeholder="Nhập nội dung bài viết Facebook..."></textarea>
 <label>Chọn hình ảnh:</label>
 <input type="file" id="photo" accept="image/*">
-<button onclick="preview()">Xem nội dung</button>
+<img id="photoPreview" alt="Ảnh xem trước">
 <p id="preview"></p>
 </div>
 
 <div class="card">
 <h2>2. Quản lý 10 nhóm Facebook</h2>
-<p><small>Nhập tên và đường dẫn các nhóm mà anh có quyền đăng bài.</small></p>
+<p><small>Nhập tên và đường dẫn các nhóm anh có quyền đăng bài.</small></p>
 <div id="groups" class="groups"></div>
 </div>
 
 <div class="card">
 <h2>3. Lịch đăng bài hằng ngày</h2>
-<p>13 khung giờ từ 08:00 đến 20:00.</p>
+<p>Đánh dấu những khung giờ anh muốn sử dụng.</p>
 <div id="times" class="times"></div>
 </div>
 
 <div class="card">
 <h2>4. Trạng thái hoạt động</h2>
 <p id="status">Chưa kết nối Facebook.</p>
-<small>Đây hiện là giao diện quản lý và lập lịch, chưa thực hiện đăng bài tự động.</small>
+<p><small>Đây là công cụ quản lý và lập lịch, chưa tự động đăng Facebook.</small></p>
+<button onclick="saveData()">Lưu dữ liệu ngay</button>
+<button class="danger" onclick="clearData()">Xóa toàn bộ dữ liệu</button>
 </div>
+
 </main>
+
 <script>
-const groups=document.getElementById('groups');
-for(let i=1;i<=10;i++){
-groups.innerHTML+=`<div class="group">
-<strong>Nhóm ${i}</strong>
-<input placeholder="Tên nhóm Facebook">
-<input placeholder="Đường dẫn nhóm">
-</div>`;
+const KEY = "grouppost10_v2";
+const content = document.getElementById("content");
+const groups = document.getElementById("groups");
+const times = document.getElementById("times");
+const photo = document.getElementById("photo");
+const photoPreview = document.getElementById("photoPreview");
+
+let photoData = "";
+
+function buildInterface(){
+ for(let i=1;i<=10;i++){
+  groups.insertAdjacentHTML("beforeend",`
+   <div class="group">
+    <strong>Nhóm ${i}</strong>
+    <input data-group="${i}" data-field="name" placeholder="Tên nhóm Facebook">
+    <input data-group="${i}" data-field="url" placeholder="Đường dẫn nhóm">
+   </div>`);
+ }
+ for(let h=8;h<=20;h++){
+  times.insertAdjacentHTML("beforeend",`
+   <label class="time">
+    <strong>${String(h).padStart(2,"0")}:00</strong><br>
+    <input type="checkbox" data-time="${h}" style="width:auto;margin:10px">
+    <small>Chọn giờ</small>
+   </label>`);
+ }
 }
-const times=document.getElementById('times');
-for(let h=8;h<=20;h++){
-times.innerHTML+=`<div class="time"><strong>${String(h).padStart(2,'0')}:00</strong><br><small>1 bài / 10 nhóm</small></div>`;
+
+function saveData(){
+ const data={
+  content:content.value,
+  groups:[],
+  times:[],
+  photo:photoData
+ };
+ document.querySelectorAll("[data-group]").forEach(input=>{
+  const i=Number(input.dataset.group)-1;
+  data.groups[i] ||= {};
+  data.groups[i][input.dataset.field]=input.value;
+ });
+ document.querySelectorAll("[data-time]").forEach(input=>{
+  if(input.checked)data.times.push(input.dataset.time);
+ });
+ try{
+  localStorage.setItem(KEY,JSON.stringify(data));
+  document.getElementById("saveStatus").textContent="✓ Đã tự lưu dữ liệu!";
+ }catch(e){
+  document.getElementById("saveStatus").textContent="Không thể lưu. Ảnh có thể quá lớn.";
+ }
 }
-function preview(){
-const content=document.getElementById('content').value;
-document.getElementById('preview').textContent=content||'Chưa có nội dung.';
+
+function loadData(){
+ try{
+  const data=JSON.parse(localStorage.getItem(KEY)||"{}");
+  content.value=data.content||"";
+  document.querySelectorAll("[data-group]").forEach(input=>{
+   const group=data.groups?.[Number(input.dataset.group)-1];
+   if(group)input.value=group[input.dataset.field]||"";
+  });
+  document.querySelectorAll("[data-time]").forEach(input=>{
+   input.checked=(data.times||[]).includes(input.dataset.time);
+  });
+  photoData=data.photo||"";
+  if(photoData){
+   photoPreview.src=photoData;
+   photoPreview.style.display="block";
+  }
+ }catch(e){
+  console.log("Chưa có dữ liệu đã lưu.");
+ }
 }
+
+let saveTimer;
+function autoSave(){
+ document.getElementById("saveStatus").textContent="Đang lưu...";
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(saveData,500);
+}
+
+content.addEventListener("input",autoSave);
+groups.addEventListener("input",autoSave);
+times.addEventListener("change",autoSave);
+
+photo.addEventListener("change",()=>{
+ const file=photo.files[0];
+ if(!file)return;
+ if(!file.type.startsWith("image/")){
+  alert("Vui lòng chọn file hình ảnh.");
+  return;
+ }
+ if(file.size>2*1024*1024){
+  alert("Ảnh lớn hơn 2MB. Anh hãy chọn ảnh nhỏ hơn nhé.");
+  photo.value="";
+  return;
+ }
+ const reader=new FileReader();
+ reader.onload=()=>{
+  photoData=reader.result;
+  photoPreview.src=photoData;
+  photoPreview.style.display="block";
+  autoSave();
+ };
+ reader.readAsDataURL(file);
+});
+
+function clearData(){
+ if(confirm("Anh có chắc muốn xóa toàn bộ dữ liệu đã lưu?")){
+  localStorage.removeItem(KEY);
+  location.reload();
+ }
+}
+
+buildInterface();
+loadData();
 </script>
 </body>
 </html>
