@@ -30,9 +30,13 @@ small{color:#68766c}
 #preview{white-space:pre-wrap;overflow-wrap:anywhere}
 #photoPreview{max-width:240px;max-height:200px;display:none;border-radius:9px}
 .status{color:#176b3a;font-weight:bold}
+.like-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.like-item{border:1px solid #dce7dc;padding:14px;border-radius:9px}
+.like-item label{display:flex;align-items:center;gap:9px;font-weight:bold}
+.like-item input[type=checkbox]{width:auto;margin:0}
+.history{padding:10px;border-bottom:1px solid #e5e5e5;font-size:14px}
 @media(max-width:600px){
-.stats{grid-template-columns:1fr}
-.groups{grid-template-columns:1fr}
+.stats,.groups,.like-grid{grid-template-columns:1fr}
 .times{grid-template-columns:repeat(2,1fr)}
 }
 </style>
@@ -49,7 +53,7 @@ small{color:#68766c}
 <div class="stats">
 <div class="stat"><strong>10</strong><small>Nhóm quản lý</small></div>
 <div class="stat"><strong>13</strong><small>Khung giờ mỗi ngày</small></div>
-<div class="stat"><strong>08–20h</strong><small>Thời gian hoạt động</small></div>
+<div class="stat"><strong id="totalLikes">0</strong><small>Lượt Like đã ghi nhận</small></div>
 </div>
 <p class="status" id="saveStatus">Dữ liệu đã sẵn sàng.</p>
 </div>
@@ -76,9 +80,27 @@ small{color:#68766c}
 </div>
 
 <div class="card">
-<h2>4. Trạng thái hoạt động</h2>
+<h2>4. Quản lý Like</h2>
+<p><small>Đánh dấu khi anh đã Like bài viết trong từng nhóm. Công cụ chỉ ghi nhận thủ công, không tự Like trên Facebook.</small></p>
+<div class="stats">
+<div class="stat"><strong id="likeCount">0</strong><small>Nhóm đã Like</small></div>
+<div class="stat"><strong id="unlikeCount">10</strong><small>Nhóm chưa Like</small></div>
+<div class="stat"><strong id="likePercent">0%</strong><small>Tiến độ</small></div>
+</div>
+<br>
+<div id="likeGroups" class="like-grid"></div>
+</div>
+
+<div class="card">
+<h2>5. Lịch sử tương tác</h2>
+<div id="likeHistory"><small>Chưa có lịch sử tương tác.</small></div>
+<button class="danger" onclick="clearHistory()">Xóa lịch sử Like</button>
+</div>
+
+<div class="card">
+<h2>6. Trạng thái hoạt động</h2>
 <p id="status">Chưa kết nối Facebook.</p>
-<p><small>Đây là công cụ quản lý và lập lịch, chưa tự động đăng Facebook.</small></p>
+<p><small>Đây là công cụ quản lý và lập lịch, chưa tự động đăng bài hoặc Like trên Facebook.</small></p>
 <button onclick="saveData()">Lưu dữ liệu ngay</button>
 <button class="danger" onclick="clearData()">Xóa toàn bộ dữ liệu</button>
 </div>
@@ -92,8 +114,9 @@ const groups = document.getElementById("groups");
 const times = document.getElementById("times");
 const photo = document.getElementById("photo");
 const photoPreview = document.getElementById("photoPreview");
-
 let photoData = "";
+let likes = {};
+let history = [];
 
 function buildInterface(){
  for(let i=1;i<=10;i++){
@@ -112,6 +135,79 @@ function buildInterface(){
     <small>Chọn giờ</small>
    </label>`);
  }
+ renderLikeGroups();
+}
+
+function getGroupName(i){
+ const input=document.querySelector(`[data-group="${i}"][data-field="name"]`);
+ return input?.value.trim() || `Nhóm ${i}`;
+}
+
+function renderLikeGroups(){
+ const box=document.getElementById("likeGroups");
+ box.innerHTML="";
+ for(let i=1;i<=10;i++){
+  box.insertAdjacentHTML("beforeend",`
+   <div class="like-item">
+    <label>
+     <input type="checkbox" data-like="${i}">
+     <span id="likeName${i}">Nhóm ${i}</span>
+    </label>
+    <small id="likeDate${i}">Chưa ghi nhận Like</small>
+   </div>`);
+ }
+ box.querySelectorAll("[data-like]").forEach(input=>{
+  input.addEventListener("change",()=>{
+   const i=Number(input.dataset.like);
+   likes[i]=input.checked ? new Date().toLocaleString("vi-VN") : "";
+   if(input.checked){
+    history.unshift({
+     group:getGroupName(i),
+     date:likes[i],
+     action:"Đã đánh dấu Like"
+    });
+   }else{
+    history.unshift({
+     group:getGroupName(i),
+     date:new Date().toLocaleString("vi-VN"),
+     action:"Đã bỏ đánh dấu Like"
+    });
+   }
+   history=history.slice(0,100);
+   updateLikeUI();
+   saveData();
+  });
+ });
+}
+
+function updateLikeUI(){
+ let count=0;
+ for(let i=1;i<=10;i++){
+  const checked=!!likes[i];
+  if(checked)count++;
+  const checkbox=document.querySelector(`[data-like="${i}"]`);
+  if(checkbox)checkbox.checked=checked;
+  document.getElementById(`likeName${i}`).textContent=getGroupName(i);
+  document.getElementById(`likeDate${i}`).textContent=
+   checked ? "Đã ghi nhận: "+likes[i] : "Chưa ghi nhận Like";
+ }
+ document.getElementById("likeCount").textContent=count;
+ document.getElementById("unlikeCount").textContent=10-count;
+ document.getElementById("likePercent").textContent=(count*10)+"%";
+ document.getElementById("totalLikes").textContent=
+  history.filter(item=>item.action==="Đã đánh dấu Like").length;
+ const historyBox=document.getElementById("likeHistory");
+ historyBox.innerHTML=history.length ? history.map(item=>`
+  <div class="history">
+   <strong>${escapeHTML(item.group)}</strong> — ${escapeHTML(item.action)}
+   <br><small>${escapeHTML(item.date)}</small>
+  </div>`).join("") : "<small>Chưa có lịch sử tương tác.</small>";
+}
+
+function escapeHTML(value){
+ return String(value).replace(/[&<>"']/g,char=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+ }[char]));
 }
 
 function saveData(){
@@ -119,7 +215,9 @@ function saveData(){
   content:content.value,
   groups:[],
   times:[],
-  photo:photoData
+  photo:photoData,
+  likes:likes,
+  history:history
  };
  document.querySelectorAll("[data-group]").forEach(input=>{
   const i=Number(input.dataset.group)-1;
@@ -153,6 +251,9 @@ function loadData(){
    photoPreview.src=photoData;
    photoPreview.style.display="block";
   }
+  likes=data.likes||{};
+  history=data.history||[];
+  updateLikeUI();
  }catch(e){
   console.log("Chưa có dữ liệu đã lưu.");
  }
@@ -166,7 +267,10 @@ function autoSave(){
 }
 
 content.addEventListener("input",autoSave);
-groups.addEventListener("input",autoSave);
+groups.addEventListener("input",()=>{
+ updateLikeUI();
+ autoSave();
+});
 times.addEventListener("change",autoSave);
 
 photo.addEventListener("change",()=>{
@@ -190,6 +294,14 @@ photo.addEventListener("change",()=>{
  };
  reader.readAsDataURL(file);
 });
+
+function clearHistory(){
+ if(confirm("Anh có muốn xóa lịch sử Like không?")){
+  history=[];
+  updateLikeUI();
+  saveData();
+ }
+}
 
 function clearData(){
  if(confirm("Anh có chắc muốn xóa toàn bộ dữ liệu đã lưu?")){
