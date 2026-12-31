@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -311,6 +310,22 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 
         <div class="panel">
           <h2>Danh sách bài viết theo dõi</h2>
+          <p class="desc">Tìm nhanh theo tên nhóm, ghi chú hoặc link bài viết; lọc theo trạng thái xử lý.</p>
+          <div class="grid2">
+            <div>
+              <label for="trackedSearch">Tìm bài viết</label>
+              <input id="trackedSearch" type="search" placeholder="Nhập tên nhóm, nội dung hoặc link..." oninput="renderTrackedList()">
+            </div>
+            <div>
+              <label for="trackedStatus">Trạng thái</label>
+              <select id="trackedStatus" onchange="renderTrackedList()">
+                <option value="all">Tất cả bài viết</option>
+                <option value="pending">Chưa bình luận</option>
+                <option value="done">Đã bình luận</option>
+              </select>
+            </div>
+          </div>
+          <div id="trackedCount" class="small"></div>
           <div id="trackedList"></div>
         </div>
       </section>
@@ -451,12 +466,25 @@ function toggleSchedule(sid){
   saveData();
 }
 
+function normalizePostKey(value){
+  const raw=String(value || "").trim().toLowerCase();
+  try{
+    const u=new URL(raw);
+    u.hash="";
+    ["fbclid","__tn__","ref","mibextid"].forEach(k=>u.searchParams.delete(k));
+    u.pathname=u.pathname.replace(/\/+$/, "");
+    return u.origin+u.pathname+u.search;
+  }catch(e){
+    return raw.replace(/\s+/g, "");
+  }
+}
+
 function addTracked(){
   const groupId=document.getElementById("trackGroup").value;
   const postId=document.getElementById("trackId").value.trim();
   const note=document.getElementById("trackText").value.trim();
   if(!groupId || !postId) return alert("Chọn nhóm và nhập mã hoặc link bài viết.");
-  const duplicate=data.tracked.some(t=>t.postId.toLowerCase()===postId.toLowerCase());
+  const duplicate=data.tracked.some(t=>normalizePostKey(t.postId)===normalizePostKey(postId));
   if(duplicate) return alert("Bài viết này đã có trong danh sách. Không thêm trùng nhé!");
   data.tracked.unshift({
     id:id(),groupId,postId,note,comment:"",
@@ -466,8 +494,7 @@ function addTracked(){
   document.getElementById("trackText").value="";
   saveData();
 }
-
-function saveComment(){
+  function saveComment(){
   const target=document.getElementById("commentTarget").value;
   const comment=document.getElementById("commentText").value.trim();
   if(!target || !comment) return alert("Chọn bài viết và nhập bình luận.");
@@ -574,24 +601,7 @@ function renderAll(){
     data.tracked.map(t=>`<option value="${t.id}">${esc(t.note || t.postId.slice(0,55))}${t.commented?' (Đã xử lý)':''}</option>`).join("");
   if(data.tracked.some(t=>t.id===previous)) commentSelect.value=previous;
 
-  document.getElementById("trackedList").innerHTML=data.tracked.length
-    ? data.tracked.map(t=>{
-      const g=data.groups.find(x=>x.id===t.groupId);
-      return `<div class="item">
-        <div class="item-top">
-          <h3>${esc(g?.name || "Nhóm đã xóa")}</h3>
-          <span class="badge ${t.commented?'':'yellow'}">${t.commented?'Đã bình luận':'Chờ xử lý'}</span>
-        </div>
-        <p><b>Mã / link:</b> ${esc(t.postId)}<br>
-        <b>Ghi chú:</b> ${esc(t.note || "Không có ghi chú")}<br>
-        <b>Bình luận:</b> ${esc(t.comment || "Chưa soạn bình luận")}</p>
-        <div class="actions">
-          <button class="secondary" onclick="selectTracked('${t.id}')">Soạn / xem bình luận</button>
-          <button class="danger" onclick="deleteTracked('${t.id}')">Xóa</button>
-        </div>
-      </div>`;
-    }).join("")
-    : '<div class="empty">Chưa có bài viết nào được theo dõi.</div>';
+  renderTrackedList();
 
   document.getElementById("activityInfo").innerHTML=`
     <div class="item">Nhóm Facebook: <b>${data.groups.length}/10</b></div>
@@ -608,6 +618,49 @@ document.getElementById("commentTarget").addEventListener("change",e=>{
   document.getElementById("commentText").value=item ? item.comment : "";
 });
 
+function renderTrackedList(){
+  const list=document.getElementById("trackedList");
+  if(!list) return;
+
+  const q=(document.getElementById("trackedSearch")?.value || "").trim().toLowerCase();
+  const status=document.getElementById("trackedStatus")?.value || "all";
+
+  const filtered=data.tracked.filter(t=>{
+    const g=data.groups.find(x=>x.id===t.groupId);
+    const hay=[t.postId,t.note,t.comment,g?.name].join(" ").toLowerCase();
+    const statusOK=status==="all" || (status==="done" ? !!t.commented : !t.commented);
+    return statusOK && (!q || hay.includes(q));
+  });
+
+  const count=document.getElementById("trackedCount");
+  if(count) count.textContent=`Hiển thị ${filtered.length}/${data.tracked.length} bài viết`;
+
+  list.innerHTML=filtered.length
+    ? filtered.map(t=>{
+      const g=data.groups.find(x=>x.id===t.groupId);
+      const isUrl=/^https?:\/\//i.test(t.postId);
+
+      return `<div class="item">
+        <div class="item-top">
+          <h3>${esc(g?.name || "Nhóm đã xóa")}</h3>
+          <span class="badge ${t.commented?'':'yellow'}">${t.commented?'Đã bình luận':'Chưa bình luận'}</span>
+        </div>
+
+        <p><b>Link / mã bài viết:</b> ${esc(t.postId)}<br>
+        <b>Ghi chú:</b> ${esc(t.note || "Không có ghi chú")}<br>
+        <b>Bình luận:</b> ${esc(t.comment || "Chưa soạn bình luận")}<br>
+        <span class="small">Thêm lúc: ${esc(new Date(t.created).toLocaleString("vi-VN"))}${t.commentedAt ? " • Hoàn tất: "+esc(new Date(t.commentedAt).toLocaleString("vi-VN")) : ""}</span></p>
+
+        <div class="actions">
+          ${isUrl ? `<a class="secondary" style="display:inline-block;text-decoration:none;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:bold" href="${esc(t.postId)}" target="_blank" rel="noopener noreferrer">Mở bài viết</a>` : ""}
+          <button class="secondary" onclick="selectTracked('${t.id}')">Soạn / xem bình luận</button>
+          <button class="danger" onclick="deleteTracked('${t.id}')">Xóa</button>
+        </div>
+      </div>`;
+    }).join("")
+    : '<div class="empty">Không tìm thấy bài viết phù hợp.</div>';
+}
+
 function exportData(){
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);
@@ -621,25 +674,31 @@ function exportData(){
 function importData(event){
   const file=event.target.files[0];
   if(!file) return;
+
   const reader=new FileReader();
   reader.onload=()=>{
     try{
       const imported=JSON.parse(reader.result);
+
       if(!imported || !Array.isArray(imported.posts) ||
          !Array.isArray(imported.groups) ||
          !Array.isArray(imported.schedules) ||
          !Array.isArray(imported.tracked)){
         throw new Error("Sai cấu trúc dữ liệu");
       }
+
       if(!confirm("Nhập dữ liệu sẽ thay thế dữ liệu hiện tại. Tiếp tục?")) return;
+
       data=imported;
       saveData();
       alert("Đã nhập dữ liệu thành công.");
     }catch(e){
       alert("File dữ liệu không hợp lệ.");
     }
+
     event.target.value="";
   };
+
   reader.readAsText(file);
 }
 
